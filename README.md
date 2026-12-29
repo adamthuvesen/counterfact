@@ -4,9 +4,9 @@
 
 **How many more tasks would your coding agent solve if it used a more capable model?**
 
-`counterfact` is a Python library and command-line tool that helps you answer questions like this using runs you’ve already recorded. Each run has a trace that records the steps an agent took during one run and whether it succeeded.
+`counterfact` is a Python library and command-line tool for estimating how a change to an agent would affect its chances of success. It works with traces you’ve already collected. Each trace records what the agent did during one run and whether it succeeded.
 
-You can use those traces to estimate how often the agent would succeed if you changed the model, chose a different tool, or let it retry after a failed test. The estimate tells you how much the pass rate would change across many runs. It can’t tell you whether switching models would have fixed a particular failure.
+You can ask about a model switch, a different tool, or a rule like “retry after a failed test.” If the traces contain enough information, you get an estimate of how the pass rate would change across many runs. It can’t tell you whether switching models would have fixed one particular failure.
 
 ## Why comparing pass rates can be misleading
 
@@ -14,7 +14,7 @@ Suppose your agent uses Haiku for most easy tasks and Sonnet for most hard ones.
 
 The trouble is that Sonnet had a harder job. To measure how much the model matters, you’d want to compare the two models on the same mix of tasks.
 
-That’s the question behind an [experiment with 800 runs of a coding agent](bench/real/routed_trial/RESULTS.md). The agent attempted the same four coding tasks many times. There were two ways to choose the first model it called.
+That’s the question behind an [experiment with 800 runs of a coding agent](bench/real/routed_trial/RESULTS.md). The agent attempted four coding tasks many times. The experiment used two different rules to choose the first model for each run.
 
 - **In 398 runs, the choice depended on the task.** On the hardest task, the agent chose Sonnet with an 85% probability. On one of the easiest tasks, it chose Sonnet with a 15% probability. The agent recorded the probability of its choice on each run.
 - **In the other 402 runs, the choice was a coin flip.** Each model had an equal chance on every task. This gave us an independent way to check the estimate.
@@ -40,7 +40,7 @@ If you remove those probabilities, the pass counts stay exactly the same. But th
 For each comparison, `counterfact` checks what the traces can tell you. Look for one of three labels.
 
 - **`identified`** means the logs support an estimate. In this example, the logs show that the agent chose at random and that both models had a chance on every run. The 95% confidence interval tells you how precise the estimate is given the number of runs.
-- **`bounded`** means the logs don’t justify a single estimate. You may get a range of possible effects, as you do when you remove the probabilities in this example. That range reflects missing information about the choice. Even with many more runs, the same information could still be missing.
+- **`bounded`** means the logs don’t justify a single estimate. You may get a range of possible effects, as you do when you remove the probabilities in this example. That range reflects missing information about the choice. Collecting more runs without recording those probabilities won’t fill that gap.
 - **`unidentified`** means the tool can give neither an estimate nor a range. For example, if every run used Haiku, it can suggest collecting runs with Sonnet.
 
 You can also compare rules that apply more than once, like “retry whenever tests fail.” At each step the rule could reach, the logs must show that the agent had a chance of doing what the rule requires. To account for differences between runs, `counterfact` uses only information from steps before the decision.
