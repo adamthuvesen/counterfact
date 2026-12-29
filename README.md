@@ -2,42 +2,67 @@
 
 ![License](https://img.shields.io/github/license/adamthuvesen/counterfact) ![Python](https://img.shields.io/badge/python-3.14%2B-blue)
 
-Would a more capable model raise an agent’s pass rate? Would retrying only after failed tests help?
+**How many more tasks would your coding agent solve if it used a more capable model?**
 
-`counterfact` estimates how a decision or policy changes the probability of success across LLM agent runs. It first checks whether the logs support a causal estimate. Selecting a decision in a failed run defines the comparison, but the logs can’t tell you whether that particular run would have passed.
+`counterfact` is a Python library and command-line tool that helps you answer questions like this using runs you’ve already recorded. Each run has a trace that records the steps an agent took during one run and whether it succeeded.
 
-## How routing can hide a model’s effect
+You can use those traces to estimate how often the agent would succeed if you changed the model, chose a different tool, or let it retry after a failed test. The estimate tells you how much the pass rate would change across many runs. It can’t tell you whether switching models would have fixed a particular failure.
 
-In an [experiment with 800 coding-agent runs](bench/real/routed_trial/RESULTS.md), a router sent harder tasks to the more capable model more often. Across the 398 routed runs, its pass rate was just **5.3 percentage points** higher.
+## Why comparing pass rates can be misleading
 
-Using the logged assignment probabilities and augmented inverse probability weighting, `counterfact` estimated a **32.4-point** increase (95% CI 19.7 to 45.1). An independent randomized comparison on the same four tasks estimated **25.2 points** (95% CI 18.3 to 32.0).
+Suppose your agent uses Haiku for most easy tasks and Sonnet for most hard ones. You check the logs and see that Sonnet passes only slightly more often. Does that mean the choice of model barely matters?
 
-Without the logged probabilities, the result changes from `identified` to `bounded`. The bounds span zero, so the routed traces alone no longer establish which model is better.
+The trouble is that Sonnet had a harder job. To measure how much the model matters, you’d want to compare the two models on the same mix of tasks.
 
-## What the logs support
+That’s the question behind an [experiment with 800 runs of a coding agent](bench/real/routed_trial/RESULTS.md). The agent attempted the same four coding tasks many times. There were two ways to choose the first model it called.
 
-For a single decision, the analysis assumes the logged probabilities reflect how the agent actually chose.
+- **In 398 runs, the choice depended on the task.** On the hardest task, the agent chose Sonnet with an 85% probability. On one of the easiest tasks, it chose Sonnet with a 15% probability. The agent recorded the probability of its choice on each run.
+- **In the other 402 runs, the choice was a coin flip.** Each model had an equal chance on every task. This gave us an independent way to check the estimate.
 
-- **`identified`** requires logged randomization with positive probability for both options on every analyzed run. You get a doubly robust estimate and a 95% confidence interval.
-- **`bounded`** gives no point estimate. When possible, it reports the range of effects consistent with the data. These bounds are distinct from a confidence interval.
-- **`unidentified`** gives neither an estimate nor bounds. It suggests a next step, such as collecting runs with the missing option.
+In the first group, Sonnet’s pass rate was **5.3 percentage points higher** than Haiku’s. Giving Sonnet more of the hard tasks made its advantage look smaller.
 
-For a policy, the logs must show a positive probability for the prescribed action at each reachable decision it controls. Only earlier steps can supply adjustment variables.
+`counterfact` uses the recorded probabilities to account for how the tasks were divided between the models. For example, the agent rarely chose Haiku for the hardest task. The analysis gives those rare runs more weight when estimating how Haiku would perform.
+
+After that adjustment, `counterfact` estimated that using Sonnet instead of Haiku would lead to **about 32 more passes per 100 runs**. The coin-flip experiment put the increase at **about 25 per 100**.
+
+Both estimates are uncertain. The difference between them is small enough to be explained by chance. These results apply to the four tasks in this experiment. The [full results](bench/real/routed_trial/RESULTS.md#results) include confidence intervals and pass counts for each task.
+
+## What do you need to record?
+
+For this comparison, you need to know which model ran, whether the task passed, and **how likely the agent was to choose that model**.
+
+Take the hardest task in the first group. Before each run, Sonnet had an 85% chance and Haiku had a 15% chance. Record `0.85` if the agent chose Sonnet and `0.15` if it chose Haiku. The analysis assumes those numbers accurately describe how the agent made the choice.
+
+If you remove those probabilities, the pass counts stay exactly the same. But the remaining records in that group are consistent with both an increase and a decrease in the pass rate. You can no longer tell which model would do better on the same mix of tasks.
+
+## How to read the result
+
+For each comparison, `counterfact` checks what the traces can tell you. Look for one of three labels.
+
+- **`identified`** means the logs support an estimate. In this example, the logs show that the agent chose at random and that both models had a chance on every run. The 95% confidence interval tells you how precise the estimate is given the number of runs.
+- **`bounded`** means the logs don’t justify a single estimate. You may get a range of possible effects, as you do when you remove the probabilities in this example. That range reflects missing information about the choice. Even with many more runs, the same information could still be missing.
+- **`unidentified`** means the tool can give neither an estimate nor a range. For example, if every run used Haiku, it can suggest collecting runs with Sonnet.
+
+You can also compare rules that apply more than once, like “retry whenever tests fail.” At each step the rule could reach, the logs must show that the agent had a chance of doing what the rule requires. To account for differences between runs, `counterfact` uses only information from steps before the decision.
 
 ## Try it locally
 
-From a checkout with Python 3.14+ and `uv`, reproduce the comparison without API keys or new agent runs.
+You’ll need Python 3.14 or later and `uv`. From the root of this repository, install the dependencies and analyze the 800 saved runs. These commands need no API keys and make no new model calls.
 
 ```bash
 uv sync --locked --extra dev --extra bench
 uv run --locked python -m bench.real.analyze_routed_trial bench/real/routed_trial
 ```
 
-For a [synthetic example with a known effect](docs/demo-excerpt.md), run the CLI demo.
+Look for the `Naive` and `Engine (identified)` rows. The first shows the raw pass-rate gap. The second shows the estimate after accounting for how the agent chose a model. The output uses decimals, so `+0.324` means an increase of 32.4 percentage points.
+
+To see how close the estimate comes to a known answer, run the [demo with simulated traces](docs/demo-excerpt.md).
 
 ```bash
 uv run --locked counterfact demo --confound --synthetic-n 1000 --seed 42
 ```
+
+If you already have traces from the Claude Agent SDK or OpenAI Agents SDK, the [usage guide](docs/usage.md#getting-traces-in) shows how to import them and how to record new runs.
 
 ## Documentation
 
