@@ -63,6 +63,5 @@ The [usage guide](docs/usage.md#getting-traces-in) shows how to import or record
 - [Technical report](docs/report.md): method, benchmark, results, and limits.
 - [Usage](docs/usage.md): CLI reference, adapters, and core objects.
 - [Architecture](docs/architecture.md): how the code is organized.
-- [Invariants](docs/invariants.md): the guarantees every change must keep.
 - [Migration](docs/migration.md): analysis snapshots, corpus recovery, and versioned exports.
 - [Real-agent harness](bench/real/README.md): a budgeted coding-agent benchmark with its own randomized trial.
