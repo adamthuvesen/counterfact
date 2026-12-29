@@ -10,33 +10,40 @@ You can ask about a model switch, a different tool, or a rule like “retry afte
 
 ## Why comparing pass rates can be misleading
 
-In an [800-run experiment](bench/real/routed_trial/RESULTS.md), a coding agent tried four tasks using either Sonnet or Haiku. In the first group of 398 runs, the agent was more likely to choose Sonnet for harder tasks. That made Sonnet’s advantage look smaller.
+In an [800-run experiment](bench/real/routed_trial/RESULTS.md), we tested two versions of a coding agent on four tasks. Both used the same harness, the software that runs the model and gives it access to tools. The harness assigned either Sonnet or Haiku to each run.
+
+In one group of 398 runs, the harness assigned Sonnet more often on harder tasks. That made Sonnet’s advantage look smaller.
 
 How much more often did Sonnet pass?
 
 - **Raw pass rates.** Sonnet passed about **5 more times per 100 runs** than Haiku, but the models faced different mixes of tasks.
-- **After adjustment.** `counterfact` used the recorded chances of choosing each model to estimate how they’d do on the same mix of tasks. It estimated **32 more passes per 100 runs** for Sonnet.
-- **Independent check.** In the other 402 runs, each model had a 50% chance on every task. Sonnet averaged **25 more passes per 100 runs**.
+- **After adjustment.** `counterfact` used the probabilities recorded by the harness to estimate how they’d do on the same mix of tasks. It estimated **32 more passes per 100 runs** for Sonnet.
+- **Independent check.** In the other 402 runs, the harness assigned each model with equal probability on every task. Sonnet averaged **25 more passes per 100 runs**.
 
 Both estimates are uncertain and apply to these four tasks. The [full results](bench/real/routed_trial/RESULTS.md#results) include confidence intervals and pass counts by task.
 
 ## What do you need to record?
 
-For this comparison, you need to know which model ran, whether the task passed, and **how likely the agent was to choose that model**.
+For each run, log which model the harness used, whether the task passed, and **the probability of assigning that model to that task**.
 
-Take the hardest task in the first group. Before each run, Sonnet had an 85% chance and Haiku had a 15% chance. Record `0.85` if the agent chose Sonnet and `0.15` if it chose Haiku. The analysis assumes those numbers accurately describe how the agent made the choice.
+For example, on the hardest task in the first group, the harness randomly assigned Sonnet with an 85% chance and Haiku with a 15% chance.
 
-If you remove those probabilities, the pass counts stay exactly the same. But the remaining records in that group are consistent with both an increase and a decrease in the pass rate. You can no longer tell which model would do better on the same mix of tasks.
+- If the run used Sonnet, record `propensity = 0.85`.
+- If the run used Haiku, record `propensity = 0.15`.
+
+The analysis assumes that `propensity` matches the routing rule the harness actually used. It describes the chance of getting the task. Whether the model passed is a separate observation.
+
+Without those probabilities, the pass counts stay the same, but `counterfact` can no longer tell from those 398 runs which model would do better on the same mix of tasks.
 
 ## How to read the result
 
 For each comparison, `counterfact` checks what the traces can tell you. Look for one of three labels.
 
-- **`identified`** means the logs support an estimate. In this example, the logs show that the agent chose at random and that both models had a chance on every run. The 95% confidence interval tells you how precise the estimate is given the number of runs.
-- **`bounded`** means the logs don’t justify a single estimate. You may get a range of possible effects, as you do when you remove the probabilities in this example. That range reflects missing information about the choice. Collecting more runs without recording those probabilities won’t fill that gap.
+- **`identified`** means the logs support an estimate. In this example, the logs show that the harness randomized the assignment and that either model could have been assigned on every run. The 95% confidence interval tells you how precise the estimate is given the number of runs.
+- **`bounded`** means the logs don’t justify a single estimate. You may get a range of possible effects, as you do when you remove the probabilities in this example. That range reflects missing information about how the harness assigned models. Collecting more runs without recording those probabilities won’t fill that gap.
 - **`unidentified`** means the tool can give neither an estimate nor a range. For example, if every run used Haiku, it can suggest collecting runs with Sonnet.
 
-You can also compare rules that apply more than once, like “retry whenever tests fail.” At each step the rule could reach, the logs must show that the agent had a chance of doing what the rule requires. To account for differences between runs, `counterfact` uses only information from steps before the decision.
+You can also compare rules that apply more than once, like “retry whenever tests fail.” At each step the rule could reach, the logs must show that the action required by the rule had a positive probability. To account for differences between runs, `counterfact` uses only information from steps before the decision.
 
 ## Try it locally
 
@@ -47,7 +54,7 @@ uv sync --locked --extra dev --extra bench
 uv run --locked python -m bench.real.analyze_routed_trial bench/real/routed_trial
 ```
 
-Look for the `Naive` and `Engine (identified)` rows. The first shows the raw pass-rate gap. The second shows the estimate after accounting for how the agent chose a model. The output uses decimals, so `+0.324` means an increase of 32.4 percentage points.
+Look for the `Naive` and `Engine (identified)` rows. The first shows the raw pass-rate gap. The second shows the estimate after accounting for how the harness assigned models to tasks. The output uses decimals, so `+0.324` means an increase of 32.4 percentage points.
 
 To see how close the estimate comes to a known answer, run the [demo with simulated traces](docs/demo-excerpt.md).
 
