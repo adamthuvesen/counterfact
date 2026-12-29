@@ -1,5 +1,7 @@
 # counterfact
 
+![License](https://img.shields.io/github/license/adamthuvesen/counterfact) ![Python](https://img.shields.io/badge/python-3.14%2B-blue)
+
 Would a more capable model raise an agent’s pass rate? Would retrying only after failed tests help?
 
 `counterfact` estimates how a decision or policy changes the probability of success across LLM agent runs. It first checks whether the logs support a causal estimate. Selecting a decision in a failed run defines the comparison, but the logs can’t tell you whether that particular run would have passed.
