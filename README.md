@@ -2,65 +2,61 @@
 
 ![License](https://img.shields.io/github/license/adamthuvesen/counterfact) ![Python](https://img.shields.io/badge/python-3.14%2B-blue)
 
-`counterfact` answers counterfactual questions about LLM agent traces:
+**How many more tasks would your coding agent solve if it used a more capable model?**
 
-> If the agent had used a different model, tool, or retry rule, would the task have been more likely to succeed?
+`counterfact` is a Python library and command-line tool that uses agent traces to estimate how switching models, changing tools, or retrying after a failed test would affect your pass rate.
 
-The usual answer is a pass-rate table split by the decision. That table is confounded. Agents send hard tasks to strong models and retry after failures, so the runs that took an action differ from the runs that did not. `counterfact` estimates the causal effect instead, and it refuses when the logs cannot support one.
+Each trace records what the agent did and whether it succeeded. When the logs support an estimate, it applies across runs. It can’t tell you whether a change would have fixed one particular failure.
 
-Every answer carries a label, checked against the data:
+## Why comparing pass rates can be misleading
 
-- `identified`: the logs record how each decision was randomized. You get a doubly robust estimate with a 95% CI.
-- `bounded`: the logs do not show how the options were assigned, so a point estimate would be a guess. You get no-assumption bounds when the data support them, and no interval when they do not.
-- `unidentified`: the logs cannot answer the question. You get the concrete next step, such as which runs to collect.
+In an [800-run experiment](bench/real/routed_trial/RESULTS.md), we tested Sonnet and Haiku on four coding tasks using the same harness. The harness runs the model and gives it access to tools.
 
-![Single-decision bias by estimator](https://raw.githubusercontent.com/adamthuvesen/counterfact/main/docs/figures/single-decision-bias.svg)
+In 398 runs, the harness assigned Sonnet more often on harder tasks. That made Sonnet’s advantage look smaller.
 
-The benchmark compares three estimators on causal models with exact true effects. It tests confounding, downstream adjustment, missing propensities, and whole policies. The [generated results](docs/benchmark-results.md) show estimation error, interval coverage, and refusals.
+- **Raw pass rates.** Sonnet passed about **5 more times per 100 runs** than Haiku, but the models faced different mixes of tasks.
+- **After adjustment.** Using the assignment probabilities logged by the harness, `counterfact` estimated **32 more passes per 100 runs** for Sonnet on the same mix of tasks.
+- **Independent check.** In the other 402 runs, the harness assigned Sonnet or Haiku by a fair coin flip on every task. Sonnet averaged **25 more passes per 100 runs**.
 
-The committed real-agent experiment compares a confounded router with an independent randomized arm. Its [current reanalysis](bench/real/routed_trial/RESULTS.md) shows agreement within sampling uncertainty. The [technical report](https://github.com/adamthuvesen/counterfact/blob/main/docs/report.md) covers the method, the results, and the limits.
+Both estimates are uncertain and apply to these four tasks. The [full results](bench/real/routed_trial/RESULTS.md#results) include confidence intervals and pass counts by task.
 
-## Install
+## What do you need to record?
+
+Log the model, the outcome, and **the probability that the harness would assign that model to the task**.
+
+On the hardest task in the first group, the harness used an 85/15 split.
+
+- For Sonnet runs, record `propensity = 0.85`.
+- For Haiku runs, record `propensity = 0.15`.
+
+These values must match the routing rule the harness used.
+
+## How to read the result
+
+- **`identified`** means you get an estimate and a 95% confidence interval. Here, the logs show that the harness randomized assignments and both models had a chance on every run.
+- **`bounded`** means the logs don’t justify a single estimate. Sometimes you get a range of possible effects. For example, without the assignment probabilities, the 398 runs are consistent with both a gain and a loss.
+- **`unidentified`** means you get neither an estimate nor a range. If every run used Haiku, for example, the tool can suggest collecting runs with Sonnet.
+
+For rules like “retry whenever tests fail,” the logs must show that a retry was possible each time the rule called for one. `counterfact` uses only information from earlier steps to account for differences between runs.
+
+## Try it locally
+
+With Python 3.14+ and `uv`, run these commands from the repository root to analyze the 800 saved runs. No API keys or new model calls are needed.
 
 ```bash
 uv sync --locked --extra dev --extra bench
+uv run --locked python -m bench.real.analyze_routed_trial bench/real/routed_trial
 ```
 
-Requires Python 3.14 or later. The wheel ships only the library. The real-agent harness under `bench/` needs a checkout and the `bench` extra.
+Compare the raw pass-rate gap (`Naive`) with the adjusted estimate (`Engine (identified)`). An estimate of `+0.324` means an increase of 32.4 percentage points.
 
-## Quickstart
-
-The demo runs on synthetic traces with a known true effect. It needs no API keys:
+To compare an estimate with a known answer, run the [demo with simulated traces](docs/demo-excerpt.md).
 
 ```bash
 uv run --locked counterfact demo --confound --synthetic-n 1000 --seed 42
 ```
 
-The demo prints a descriptive pass-rate table, an identified causal contrast, and concrete next-step guidance. The synthetic model provides a known truth for comparison. [The demo guide](docs/demo-excerpt.md) explains the results and the confounding example.
-
-## Use it on your agent
-
-Capture traces live with `ClaudeAgentTracer` (Claude Agent SDK) or `CounterfactSpanProcessor` (OpenAI Agents SDK), or ingest an export:
-
-```bash
-uv run --locked counterfact ingest claude-agent-sdk traces.jsonl --output-dir corpus/
-```
-
-Then ask questions of the corpus:
-
-```bash
-# Rank the decisions most likely to explain a failed run
-uv run --locked counterfact diagnose corpus/<run-id>.json --runs-dir corpus/ --html report.html
-
-# Estimate the effect of one decision
-uv run --locked counterfact intervene corpus/<run-id>.json --runs-dir corpus/ \
-  --decision-id <decision-id> --set model_choice=small
-
-# Evaluate a whole policy, such as "use sonnet and retry only when tests fail"
-uv run --locked counterfact evaluate-policy corpus/ --policy policy.json --observation-key tests_passed
-```
-
-From Python, use `AnalysisCorpus` with `intervene` for a focal decision or `contrast` for a first-occurrence total effect. `evaluate_policy` handles sequential rules. `fit_outcome_model` remains an optional descriptive fit. [docs/usage.md](docs/usage.md) documents the analysis commands, the trace adapters, the policy format, and the core objects.
+The [usage guide](docs/usage.md#getting-traces-in) shows how to import or record traces with the Claude Agent SDK and OpenAI Agents SDK.
 
 ## Documentation
 
@@ -70,13 +66,3 @@ From Python, use `AnalysisCorpus` with `intervene` for a focal decision or `cont
 - [Invariants](docs/invariants.md): the guarantees every change must keep.
 - [Migration](docs/migration.md): analysis snapshots, corpus recovery, and versioned exports.
 - [Real-agent harness](bench/real/README.md): a budgeted coding-agent benchmark with its own randomized trial.
-
-## Development
-
-[AGENTS.md](AGENTS.md) lists the development commands. The Docker verifier requires a running Linux-container engine and its pinned image. See the [real-agent guide](bench/real/README.md).
-
-Synthetic benchmarks require a checkout and make no provider calls:
-
-```bash
-uv run --locked counterfact bench suite --seeds 500
-```

@@ -2,6 +2,14 @@
 
 This page covers getting traces in, every CLI command, and the core Python objects. Start with the [README](../README.md) for what `counterfact` is and the [technical report](report.md) for how it works.
 
+## Checkout setup
+
+Use Python 3.14 or later. The wheel ships only the library. The real-agent harness requires a checkout and the `bench` extra. Its [Docker verifier](../bench/real/README.md) requires a running Linux-container engine and the pinned image.
+
+```bash
+uv sync --locked --extra dev --extra bench
+```
+
 ## Getting traces in
 
 You can capture traces live while your agent runs, or ingest a trace dump after the fact. Both paths share one mapping. Equivalent source records and explicit outcomes produce the same native run. Live OpenAI capture can preserve an absent outcome as categorical `unknown`. Malformed outcome markers still fail.
@@ -211,10 +219,10 @@ The answer is V(policy) - V(logged), or V(policy) - V(baseline) with `--baseline
 ### Benchmark The Estimator
 
 ```bash
-uv run --locked counterfact bench suite --seeds 500 --markdown docs/benchmark-results.md
+uv run --locked counterfact bench suite --seeds 500
 ```
 
-This scores the naive table, an adjust-everything g-formula, and the engine on every scenario in `bench/synthetic/scenarios.py`. It is deterministic and local. See [report §5](report.md#5-results) for the results.
+Add `--markdown docs/benchmark-results.md` to write the results. The deterministic synthetic suite requires a checkout and makes no provider calls. It scores the naive table, an adjust-everything g-formula, and the engine on every scenario in `bench/synthetic/scenarios.py`. See [report §5](report.md#5-results) for the results.
 
 ### Generate Synthetic Traces
 
