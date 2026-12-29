@@ -4,9 +4,9 @@
 
 **How many more tasks would your coding agent solve if it used a more capable model?**
 
-`counterfact` is a Python library and command-line tool that uses agent traces to estimate how switching models, changing tools, or retrying failed tests would affect your pass rate.
+`counterfact` is a Python library and command-line tool that uses agent traces to estimate how switching models, changing tools, or retrying after a failed test would affect your pass rate.
 
-Each trace records what the agent did and whether it succeeded. Together, the traces can tell you how a change would affect many runs. They can’t tell you whether it would have fixed one particular failure.
+Each trace records what the agent did and whether it succeeded. When the logs support an estimate, it applies across runs. It can’t tell you whether a change would have fixed one particular failure.
 
 ## Why comparing pass rates can be misleading
 
@@ -16,7 +16,7 @@ In 398 runs, the harness assigned Sonnet more often on harder tasks. That made S
 
 - **Raw pass rates.** Sonnet passed about **5 more times per 100 runs** than Haiku, but the models faced different mixes of tasks.
 - **After adjustment.** Using the assignment probabilities logged by the harness, `counterfact` estimated **32 more passes per 100 runs** for Sonnet on the same mix of tasks.
-- **Independent check.** In the other 402 runs, each model had a 50% chance on every task. Sonnet averaged **25 more passes per 100 runs**.
+- **Independent check.** In the other 402 runs, the harness assigned Sonnet or Haiku by a fair coin flip on every task. Sonnet averaged **25 more passes per 100 runs**.
 
 Both estimates are uncertain and apply to these four tasks. The [full results](bench/real/routed_trial/RESULTS.md#results) include confidence intervals and pass counts by task.
 
