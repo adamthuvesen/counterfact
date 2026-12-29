@@ -10,22 +10,15 @@ You can ask about a model switch, a different tool, or a rule like “retry afte
 
 ## Why comparing pass rates can be misleading
 
-Suppose your agent uses Haiku for most easy tasks and Sonnet for most hard ones. You check the logs and see that Sonnet passes only slightly more often. Does that mean the choice of model barely matters?
+In an [800-run experiment](bench/real/routed_trial/RESULTS.md), a coding agent tried four tasks using either Sonnet or Haiku. In the first group of 398 runs, the agent was more likely to choose Sonnet for harder tasks. That made Sonnet’s advantage look smaller.
 
-The trouble is that Sonnet had a harder job. To measure how much the model matters, you’d want to compare the two models on the same mix of tasks.
+How much more often did Sonnet pass?
 
-That’s the question behind an [experiment with 800 runs of a coding agent](bench/real/routed_trial/RESULTS.md). The agent attempted four coding tasks many times. The experiment used two different rules to choose the first model for each run.
+- **Raw pass rates.** Sonnet passed about **5 more times per 100 runs** than Haiku, but the models faced different mixes of tasks.
+- **After adjustment.** `counterfact` used the recorded chances of choosing each model to estimate how they’d do on the same mix of tasks. It estimated **32 more passes per 100 runs** for Sonnet.
+- **Independent check.** In the other 402 runs, each model had a 50% chance on every task. Sonnet averaged **25 more passes per 100 runs**.
 
-- **In 398 runs, the choice depended on the task.** On the hardest task, the agent chose Sonnet with an 85% probability. On one of the easiest tasks, it chose Sonnet with a 15% probability. The agent recorded the probability of its choice on each run.
-- **In the other 402 runs, the choice was a coin flip.** Each model had an equal chance on every task. This gave us an independent way to check the estimate.
-
-In the first group, Sonnet’s pass rate was **5.3 percentage points higher** than Haiku’s. Giving Sonnet more of the hard tasks made its advantage look smaller.
-
-`counterfact` uses the recorded probabilities to account for how the tasks were divided between the models. For example, the agent rarely chose Haiku for the hardest task. The analysis gives those rare runs more weight when estimating how Haiku would perform.
-
-After that adjustment, `counterfact` estimated that using Sonnet instead of Haiku would lead to **about 32 more passes per 100 runs**. The coin-flip experiment put the increase at **about 25 per 100**.
-
-Both estimates are uncertain. The difference between them is small enough to be explained by chance. These results apply to the four tasks in this experiment. The [full results](bench/real/routed_trial/RESULTS.md#results) include confidence intervals and pass counts for each task.
+Both estimates are uncertain and apply to these four tasks. The [full results](bench/real/routed_trial/RESULTS.md#results) include confidence intervals and pass counts by task.
 
 ## What do you need to record?
 
